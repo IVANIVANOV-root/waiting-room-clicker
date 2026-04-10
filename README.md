@@ -1,6 +1,5 @@
 # Waiting Room Clicker / Игра-кликер в зону ожидания
 
-**Live demo:** https://girls.impulsekb.ru
 
 A browser-based idle clicker game designed for the waiting area of a children's sports center. Players train virtual athletes, unlock upgrades, collect bonuses, and level up — all in a colorful, mobile-friendly interface with no backend required.
 
