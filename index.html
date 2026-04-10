@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ИМПУЛЬС — Спортивный центр</title>
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+    html, body { width:100%; height:100dvh; overflow:hidden; background:#0d0d0d; position:relative; font-family:'Manrope',sans-serif; }
+    body { max-width:480px; margin:0 auto; }
+    #game-canvas { position:absolute; top:70px; left:0; right:0; bottom:150px; z-index:1; overflow:hidden; }
+    #react-ui { position:absolute; top:0; left:0; width:100%; height:100%; z-index:10; pointer-events:none; }
+    .interactive { pointer-events:all !important; }
+
+    .topbar { position:fixed; top:0; left:0; right:0; height:70px; background:rgba(0,0,0,0.92); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-bottom:1px solid rgba(200,230,0,0.3); z-index:500; }
+    .topbar-logo { font-family:'Russo One',sans-serif; font-size:22px; color:#C8E600; letter-spacing:1px; }
+    .pill { display:inline-flex; align-items:center; gap:4px; padding:5px 12px; border-radius:20px; font-weight:700; font-size:13px; background:rgba(25,25,25,0.95); border:1.5px solid #C8E600; color:#C8E600; font-family:'Russo One',sans-serif; }
+    .boost-btn { width:54px; height:50px; border-radius:12px; background:#1a1a1a; border:2px solid #444; color:#666; font-size:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; cursor:pointer; transition:border-color 0.15s, box-shadow 0.15s; }
+    .boost-btn.ready { border-color:#C8E600; color:#C8E600; box-shadow:0 0 10px rgba(200,230,0,0.25); }
+    .boost-btn:active { transform:scale(0.93); }
+    .boost-cd { font-size:10px; font-weight:700; color:#C8E600; }
+    .boost-lbl { font-size:8px; font-weight:700; font-family:'Manrope',sans-serif; white-space:nowrap; overflow:hidden; max-width:52px; text-overflow:ellipsis; text-align:center; }
+
+    .shop-panel { position:fixed; bottom:0; left:0; right:0; height:150px; background:rgba(0,0,0,0.94); border-top:2px solid #C8E600; z-index:500; display:flex; flex-direction:column; }
+    .shop-hdr { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; font-family:'Russo One',sans-serif; font-size:14px; color:#e8e8e8; border-bottom:1px solid rgba(255,255,255,0.07); }
+    .shop-pts { color:#C8E600; font-size:13px; }
+    .shop-scroll { display:flex; gap:10px; padding:8px 12px 8px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; flex:1; align-items:stretch; }
+    .shop-scroll::-webkit-scrollbar { display:none; }
+    .upg-card { flex:0 0 110px; scroll-snap-align:start; background:#181818; border:2px solid #2e2e2e; border-radius:14px; padding:8px 6px; display:flex; flex-direction:column; align-items:center; text-align:center; cursor:pointer; position:relative; transition:transform 0.1s; }
+    .upg-card:active { transform:scale(0.96); }
+    .upg-card.owned { border-color:#C8E600; }
+    .upg-card.cant { opacity:0.4; pointer-events:none; }
+    .upg-emoji { font-size:22px; margin-bottom:3px; }
+    .upg-name { font-family:'Russo One',sans-serif; font-size:10px; color:#e8e8e8; margin-bottom:3px; line-height:1.2; }
+    .upg-price { color:#C8E600; font-weight:700; font-size:12px; margin-bottom:2px; }
+    .upg-effect { font-size:9px; color:#888; line-height:1.2; }
+    .owned-badge { position:absolute; top:-7px; right:-7px; background:#C8E600; color:#0d0d0d; border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:bold; }
+
+    .confirm-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.96); display:flex; align-items:center; justify-content:center; z-index:20; }
+    .confirm-box { background:#1c1c1c; border:2px solid #C8E600; border-radius:18px; padding:18px; text-align:center; width:200px; }
+    .btn-row { display:flex; gap:8px; margin-top:14px; }
+    .btn-cancel { flex:1; padding:10px 0; background:#2a2a2a; border:none; border-radius:12px; color:#e8e8e8; cursor:pointer; font-family:'Manrope',sans-serif; font-size:13px; }
+    .btn-buy { flex:1; padding:10px 0; background:#C8E600; border:none; border-radius:12px; color:#0d0d0d; cursor:pointer; font-family:'Russo One',sans-serif; font-size:14px; }
+    .btn-buy:active, .btn-cancel:active { transform:scale(0.96); }
+
+    .toast { position:fixed; bottom:158px; left:50%; transform:translateX(-50%); padding:8px 18px; border-radius:14px; font-weight:700; font-size:13px; z-index:1000; pointer-events:none; animation:toastIn 0.25s ease; max-width:320px; text-align:center; }
+    @keyframes toastIn { from { opacity:0; transform:translateX(-50%) translateY(12px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+    .toast-success { background:#C8E600; color:#0d0d0d; }
+    .toast-levelup { background:linear-gradient(90deg,#1a1a2e,#16213e); border:2px solid #C8E600; color:#C8E600; font-family:'Russo One',sans-serif; font-size:17px; }
+    .toast-achievement { background:linear-gradient(135deg,#D4AF37,#FFD700); color:#0d0d0d; }
+
+    .ach-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.88); display:flex; align-items:center; justify-content:center; z-index:2000; pointer-events:all; }
+    .ach-modal { background:#1c1c1c; border:3px solid #C8E600; border-radius:24px; padding:28px 22px; max-width:300px; width:86%; text-align:center; box-shadow:0 0 40px rgba(200,230,0,0.2); }
+    .btn-lime { background:#C8E600; color:#0d0d0d; border:none; border-radius:14px; padding:12px 28px; font-family:'Russo One',sans-serif; font-size:16px; cursor:pointer; }
+    .btn-lime:active { transform:scale(0.96); }
+  </style>
+</head>
+<body>
+  <div id="game-canvas"></div>
+  <div id="react-ui"></div>
+
+  <!-- ===== MODULE 1: GAME DATA ===== -->
+  <script>
+  window.GAME_DATA = {
+    brand: { primaryColor:'#C8E600', bgColor:'#0d0d0d', textColor:'#e8e8e8', fontTitle:'Russo One', fontBody:'Manrope' },
+
+    sections: [
+      { id:'boxing',   name:'Бокс',            emoji:'🥊', basePointsPerCycle:15, cycleMs:6000,  unlockLevel:1, color:'#F44336' },
+      { id:'rhygym',   name:'Гимн. худож.',    emoji:'🎀', basePointsPerCycle:12, cycleMs:5000,  unlockLevel:1, color:'#E91E63' },
+      { id:'spgym',    name:'Гимн. спорт.',    emoji:'🤸', basePointsPerCycle:18, cycleMs:7000,  unlockLevel:1, color:'#9C27B0' },
+      { id:'tkd',      name:'Тхэквондо',       emoji:'🦵', basePointsPerCycle:28, cycleMs:10000, unlockLevel:2, color:'#FF5722' },
+      { id:'sambo',    name:'Самбо',           emoji:'🥋', basePointsPerCycle:40, cycleMs:13000, unlockLevel:3, color:'#2196F3' }
+    ],
+
+    upgrades: [
+      { id:'mats',    name:'Маты',                emoji:'🟦', price:100,  effect:'Тренировки на 10% быстрее', bonusType:'speed',  bonusValue:0.10 },
+      { id:'wall',    name:'Шведская стенка',      emoji:'🏋️', price:250,  effect:'+15% очков за тренировку', bonusType:'income', bonusValue:0.15 },
+      { id:'mirrors', name:'Зеркала',              emoji:'🪞', price:450,  effect:'+20% к мотивации',         bonusType:'income', bonusValue:0.20 },
+      { id:'cooler',  name:'Кулер с водой',        emoji:'💧', price:700,  effect:'Скорость ещё +15%',         bonusType:'speed',  bonusValue:0.15 },
+      { id:'speaker', name:'Колонка',              emoji:'🔊', price:1000, effect:'+25% к очкам',              bonusType:'income', bonusValue:0.25 },
+      { id:'tribune', name:'Трибуна родителей',    emoji:'🏟️', price:1800, effect:'Все секции +30%',           bonusType:'income', bonusValue:0.30 },
+      { id:'trophy',  name:'Трофейный шкаф',       emoji:'🏆', price:2800, effect:'Больше чемпионов (+15%)',   bonusType:'unlock', bonusValue:0.15 },
+      { id:'pool',    name:'Бассейн',              emoji:'🏊', price:5000, effect:'Очки плавания x2',          bonusType:'income', bonusValue:1.0  }
+    ],
+
+    boosts: [
+      { id:'water',       name:'Дать воду',       emoji:'💧', cooldownMs:60000,  durationMs:15000, effect:'x2 скорость 15 сек', multiplier:2 },
+      { id:'music',       name:'Включить музыку', emoji:'🎵', cooldownMs:90000,  durationMs:20000, effect:'x3 очки 20 сек',     multiplier:3 },
+      { id:'competition', name:'Соревнование',    emoji:'🏅', cooldownMs:180000, durationMs:10000, effect:'x5 очки 10 сек',     multiplier:5 }
+    ],
+
+    achievements: [
+      { id:'first',  name:'Первый рекорд!',     description:'Набери 50 очков в ИМПУЛЬСЕ',    emoji:'🎯', threshold:50    },
+      { id:'champ',  name:'Чемпион района',     description:'Набери 500 очков',              emoji:'🥇', threshold:500   },
+      { id:'coach',  name:'Народный тренер',    description:'Набери 2 000 очков',            emoji:'🧔', threshold:2000  },
+      { id:'legend', name:'Легенда ИМПУЛЬСА',   description:'Набери 10 000 очков',           emoji:'🌟', threshold:10000 },
+      { id:'allstar',name:'Звезда всех секций', description:'Купи все улучшения в магазине', emoji:'⭐', threshold:8     }
+    ],
+
+    levels: [
+      { threshold:0,     name:'Новичок'        },
+      { threshold:100,   name:'Любитель'       },
+      { threshold:300,   name:'Спортсмен'      },
+      { threshold:700,   name:'Чемпион'        },
+      { threshold:1500,  name:'Мастер'         },
+      { threshold:3000,  name:'КМС'            },
+      { threshold:6000,  name:'Мастер спорта'  },
+      { threshold:10000, name:'МСМК'           },
+      { threshold:20000, name:'Заслуженный'    },
+      { threshold:50000, name:'Легенда'        }
+    ]
+  };
+  </script>
+
+  <!-- ===== MODULE 2: PHASER SCENE ===== -->
+  <script>
+  window.GameScene = class extends Phaser.Scene {
+    constructor() {
+      super({ key:'GameScene' });
+      this.cards = [];
+      this.particles = [];
+      this.boostMultiplier = 1;
+      this.boostEndTime = 0;
+      this.level = 1;
+      this.upgrades = {};
+      this.incomeBonus = 0;
+      this.speedBonus  = 0;
+    }
+
+    create() {
+      this.W = this.scale.width; this.H = this.scale.height;
+
+      window.GameBus.on('boost-activated',    this.applyBoost,         this);
+      window.GameBus.on('upgrade-purchased',  this.onUpgradePurchased, this);
+      window.GameBus.on('game-state-update',  this.onGameStateUpdate,  this);
+
+      this.spawnParticles();
+      this.buildGrid();
+      this.buildCoach();
+
+      this.input.on('pointerdown', this.onSceneTap, this);
+      this.time.addEvent({ delay:50, callback:this.tickParticles, callbackScope:this, loop:true });
+    }
+
+    /* ---------- PARTICLES ---------- */
+    spawnParticles() {
+      for (let i = 0; i < 40; i++) {
+        const p = this.add.circle(
+          Phaser.Math.Between(0, this.W),
+          Phaser.Math.Between(0, this.H),
+          Phaser.Math.Between(1,3),
+          0xffffff,
+          Phaser.Math.FloatBetween(0.04, 0.22)
+        );
+        p.spd = Phaser.Math.FloatBetween(0.15, 0.6);
+        this.particles.push(p);
+      }
+    }
+    tickParticles() {
+      for (const p of this.particles) {
+        p.y -= p.spd;
+        if (p.y < 0) { p.y = this.H; p.x = Phaser.Math.Between(0, this.W); }
+      }
+    }
+
+    /* ---------- CARD GRID ---------- */
+    buildGrid() {
+      const sections = window.GAME_DATA.sections;
+      const mg = 8, cols = 2, rows = 3;
+      const cw = (this.W - mg * (cols + 1)) / cols;
+      const ch = (this.H - mg * (rows + 1)) / rows;
+
+      for (let i = 0; i < Math.min(sections.length, 5); i++) {
+        if (i < 4) {
+          // rows 0 and 1: normal 2-column
+          const col = i % cols, row = Math.floor(i / cols);
+          const cx = mg + col * (cw + mg) + cw / 2;
+          const cy = mg + row * (ch + mg) + ch / 2;
+          this.buildCard(cx, cy, cw, ch, sections[i]);
+        } else {
+          // 5th card: centered, full width minus margins
+          const cx = this.W / 2;
+          const cy = mg + 2 * (ch + mg) + ch / 2;
+          const fullW = this.W - mg * 2;
+          this.buildCard(cx, cy, fullW, ch, sections[i]);
+        }
+      }
+    }
+
+    buildCard(cx, cy, cw, ch, sec) {
+      const colorInt = parseInt(sec.color.replace('#',''), 16);
+      const limeInt  = 0xC8E600;
+
+      const card = {
+        cx, cy, cw, ch,
+        sectionId: sec.id,
+        colorInt,
+        colorHex: sec.color,
+        name: sec.name,
+        emoji: sec.emoji,
+        basePoints: sec.basePointsPerCycle,
+        cycleMs: sec.cycleMs,
+        isTraining: false,
+        collectibleActive: false,
+        progress: 0,
+        startTime: 0,
+        doubleSpeedEnd: 0,
+        lastTapMs: 0,
+        studentMult: 1,
+        trainingObj: null,
+        glowTween: null,
+        collectCont: null
+      };
+
+      // Background rect (Phaser origin 0.5,0.5 by default)
+      card.bg = this.add.rectangle(cx, cy, cw, ch, 0x1a1a1a);
+      card.bg.setStrokeStyle(3, colorInt, 0.85);
+      card.bg.setInteractive({ useHandCursor:true });
+
+      // Section emoji — centered slightly above mid
+      card.emojiObj = this.add.text(cx, cy - 28, sec.emoji, { fontSize:'44px' }).setOrigin(0.5);
+
+      // Section name — near bottom
+      card.nameObj = this.add.text(cx, cy + ch/2 - 32, sec.name, {
+        fontSize:'13px', fontFamily:'Russo One, Arial', fill:'#e8e8e8'
+      }).setOrigin(0.5);
+
+      // Progress bar bg (centered)
+      const pbW = cw - 24;
+      card.pbBg   = this.add.rectangle(cx, cy + ch/2 - 16, pbW, 7, 0x2e2e2e).setOrigin(0.5, 0.5);
+      // Fill — left-aligned from left edge of bar
+      card.pbFill = this.add.rectangle(cx - pbW/2, cy + ch/2 - 16, 2, 5, limeInt).setOrigin(0, 0.5);
+      card.pbMaxW = pbW;
+
+      // Touch: double-tap detection
+      card.bg.on('pointerdown', () => {
+        const now = Date.now();
+        if (now - card.lastTapMs < 280) {
+          this.doubleTap(card);
+          card.lastTapMs = 0;
+        } else {
+          card.lastTapMs = now;
+          this.tapCard(card);
+        }
+      });
+
+      this.cards.push(card);
+    }
+
+    tapCard(card) {
+      window.GameBus.emit('section-tapped', { sectionId: card.sectionId });
+      if (!card.isTraining && !card.collectibleActive) {
+        this.startTraining(card);
+      }
+    }
+
+    doubleTap(card) {
+      card.doubleSpeedEnd = Date.now() + 3000;
+      const fl = this.add.rectangle(card.cx, card.cy, card.cw, card.ch, 0xffff00, 0.3);
+      this.tweens.add({ targets:fl, alpha:0, duration:250, onComplete:() => fl.destroy() });
+    }
+
+    /* ---------- TRAINING CYCLE ---------- */
+    startTraining(card) {
+      card.isTraining = true;
+      card.startTime  = Date.now();
+      card.progress   = 0;
+      card.pbFill.width = 2;
+
+      card.bg.setStrokeStyle(4, 0xC8E600, 1);
+      card.glowTween = this.tweens.add({ targets:card.bg, scaleX:1.02, scaleY:1.02, duration:600, yoyo:true, repeat:-1 });
+
+      const student = this.pickStudent();
+      card.studentMult = student.mult;
+      card.trainingObj = this.add.text(card.cx, card.cy - 10, student.emoji, { fontSize:'38px' }).setOrigin(0.5);
+      this.tweens.add({ targets:card.trainingObj, y:card.cy-22, duration:480, yoyo:true, repeat:-1, ease:'Sine.easeInOut' });
+
+      const dur = this.effectiveDur(card);
+      card.completeTimer = this.time.delayedCall(dur, () => this.completeTraining(card));
+    }
+
+    effectiveDur(card) {
+      let d = card.cycleMs * Math.max(0.1, 1 - this.speedBonus);
+      if (Date.now() < card.doubleSpeedEnd) d /= 2;
+      return Math.max(d, 800);
+    }
+
+    completeTraining(card) {
+      if (!card.isTraining) return;
+      card.isTraining = false;
+
+      if (card.trainingObj) { card.trainingObj.destroy(); card.trainingObj = null; }
+      if (card.glowTween)   { card.glowTween.stop(); card.glowTween = null; }
+      card.bg.setStrokeStyle(3, card.colorInt, 0.85);
+      card.bg.setScale(1);
+      card.pbFill.width = card.pbMaxW;
+
+      let pts = Math.floor(card.basePoints * card.studentMult * (1 + this.incomeBonus));
+      if (Date.now() < this.boostEndTime) pts = Math.floor(pts * this.boostMultiplier);
+
+      this.spawnCollectible(card, pts);
+    }
+
+    spawnCollectible(card, pts) {
+      card.collectibleActive = true;
+
+      const g = this.add.graphics();
+      g.fillStyle(0xffe000, 1); g.fillCircle(0, 0, 20);
+      g.fillStyle(0xffb800, 1); g.fillCircle(0, 0, 14);
+
+      const star   = this.add.text(0, 0,    '⭐',     { fontSize:'18px' }).setOrigin(0.5);
+      const label  = this.add.text(0, -28,  `+${pts}`, {
+        fontSize:'15px', fontFamily:'Russo One,Arial', fill:'#C8E600', stroke:'#000', strokeThickness:2
+      }).setOrigin(0.5);
+
+      const cont = this.add.container(card.cx, card.cy - 20, [g, star, label]);
+      cont.setSize(44, 44);
+      cont.setInteractive({ useHandCursor:true });
+      card.collectCont = cont;
+
+      this.tweens.add({ targets:cont, y:card.cy - 75, duration:900, ease:'Quad.easeOut' });
+      this.tweens.add({ targets:cont, scaleX:1.12, scaleY:1.12, duration:380, yoyo:true, repeat:-1 });
+
+      let done = false;
+      const collect = () => {
+        if (done) return;
+        done = true;
+        card.collectibleActive = false;
+        card.collectCont = null;
+        card.pbFill.width = 2;
+        window.GameBus.emit('points-earned', { amount:pts, sectionId:card.sectionId });
+        this.tweens.add({ targets:cont, y:cont.y - 40, alpha:0, duration:450, onComplete:() => cont.destroy() });
+      };
+
+      cont.on('pointerdown', collect);
+      this.time.delayedCall(6000, () => {
+        if (!done) { done = true; card.collectibleActive = false; card.collectCont = null; card.pbFill.width = 2;
+          this.tweens.add({ targets:cont, alpha:0, duration:400, onComplete:() => cont.destroy() }); }
+      });
+    }
+
+    pickStudent() {
+      const r = Math.random();
+      const champChance = 0.05 + (this.upgrades.trophy ? 0.15 : 0);
+      if (this.level >= 5 && r < champChance) return { emoji:'🏆', mult:2.5 };
+      if (this.level >= 3 && r < 0.40)        return { emoji:'🏃', mult:1.5 };
+      return { emoji:'🧒', mult:1.0 };
+    }
+
+    /* ---------- COACH ---------- */
+    buildCoach() {
+      const coach = this.add.text(this.W - 36, this.H - 44, '🧔', { fontSize:'44px' }).setOrigin(1, 1);
+      coach.setInteractive({ useHandCursor:true });
+      this.tweens.add({ targets:coach, angle:{from:-10,to:10}, duration:1000, yoyo:true, repeat:-1, ease:'Sine.easeInOut' });
+
+      const phrases = ['Отличная работа! 💪','Так держать! 🎯','Ты — чемпион! ⭐','Продолжай! 🚀','ИМПУЛЬС — сила! 🏅'];
+      coach.on('pointerdown', () => {
+        const t = this.add.text(this.W - 50, this.H - 100,
+          phrases[Math.floor(Math.random() * phrases.length)], {
+            fontSize:'13px', fontFamily:'Manrope,Arial', fill:'#C8E600',
+            backgroundColor:'#000000CC', padding:{ x:8, y:5 }
+          }).setOrigin(1, 1);
+        this.tweens.add({ targets:t, y:this.H-160, alpha:0, duration:2200, onComplete:() => t.destroy() });
+      });
+    }
+
+    /* ---------- TAP SCENE (outside cards) ---------- */
+    onSceneTap(pointer) {
+      const px = pointer.x, py = pointer.y;
+      for (const c of this.cards) {
+        if (Math.abs(px - c.cx) < c.cw/2 && Math.abs(py - c.cy) < c.ch/2) return;
+      }
+      const t = this.add.text(px, py, '+1', {
+        fontSize:'18px', fontFamily:'Russo One', fill:'#C8E600', stroke:'#000', strokeThickness:1
+      }).setOrigin(0.5);
+      this.tweens.add({ targets:t, y:py-40, alpha:0, duration:650, onComplete:() => t.destroy() });
+      window.GameBus.emit('points-earned', { amount:1, sectionId:'tap' });
+    }
+
+    /* ---------- BUS HANDLERS ---------- */
+    applyBoost(data) {
+      this.boostMultiplier = data.multiplier;
+      this.boostEndTime    = Date.now() + data.durationMs;
+      const fl = this.add.rectangle(this.W/2, this.H/2, this.W, this.H, 0xC8E600, 0.2);
+      this.tweens.add({ targets:fl, alpha:0, duration:700, onComplete:() => fl.destroy() });
+    }
+
+    onUpgradePurchased(data) {
+      this.upgrades[data.upgradeId] = true;
+      let income = 0, speed = 0;
+      for (const u of window.GAME_DATA.upgrades) {
+        if (this.upgrades[u.id]) {
+          if (u.bonusType === 'income') income += u.bonusValue;
+          if (u.bonusType === 'speed')  speed  += u.bonusValue;
+        }
+      }
+      this.incomeBonus = income;
+      this.speedBonus  = Math.min(speed, 0.7);
+
+      const ripple = this.add.circle(this.W/2, this.H/2, 20, 0xC8E600, 0.6);
+      this.tweens.add({ targets:ripple, scaleX:12, scaleY:12, alpha:0, duration:700, onComplete:() => ripple.destroy() });
+    }
+
+    onGameStateUpdate(data) {
+      if (data.level && data.level !== this.level) {
+        this.level = data.level;
+        this.doLevelUp(data.level);
+      }
+    }
+
+    doLevelUp(lvl) {
+      this.cameras.main.flash(350, 200, 230, 0);
+      const t = this.add.text(this.W/2, this.H/2 - 30, `УРОВЕНЬ ${lvl}!`, {
+        fontSize:'46px', fontFamily:'Russo One,Arial', fill:'#C8E600', stroke:'#000', strokeThickness:4
+      }).setOrigin(0.5).setDepth(20);
+      this.tweens.add({ targets:t, scaleX:1.2, scaleY:1.2, duration:400, yoyo:true,
+        onComplete:() => this.tweens.add({ targets:t, alpha:0, delay:400, duration:500, onComplete:() => t.destroy() }) });
+      for (let i = 0; i < 28; i++) {
+        const cf = this.add.rectangle(
+          Phaser.Math.Between(20,370), -10, 5, 10,
+          [0xC8E600, 0xff6b35, 0xff69b4, 0x00d4ff][Math.floor(Math.random()*4)]
+        );
+        this.tweens.add({ targets:cf, y:this.H+20, x:cf.x + Phaser.Math.Between(-90,90),
+          rotation:Phaser.Math.Between(0,7), duration:Phaser.Math.Between(1200,2400),
+          onComplete:() => cf.destroy() });
+      }
+    }
+
+    /* ---------- UPDATE LOOP ---------- */
+    update() {
+      const now = Date.now();
+      for (const c of this.cards) {
+        if (!c.isTraining) continue;
+        let dur = c.cycleMs * Math.max(0.1, 1 - this.speedBonus);
+        if (now < c.doubleSpeedEnd) dur /= 2;
+        const prog = Math.min(1, (now - c.startTime) / dur);
+        c.pbFill.width = Math.max(2, c.pbMaxW * prog);
+      }
+    }
+  };
+  </script>
+
+  <!-- ===== MODULE 3: REACT UI ===== -->
+  <script>
+  (function() {
+    const { useState, useEffect, useRef, useCallback } = window.React;
+    const ce = window.React.createElement;
+
+    /* ----- TopBar ----- */
+    function TopBar({ points, level, boosts, cooldowns, onBoost }) {
+      return ce('div', { className:'interactive topbar' },
+        ce('div', { className:'topbar-logo' }, 'ИМПУЛЬС'),
+        ce('div', { style:{ display:'flex', gap:8 } },
+          ce('div', { className:'pill' }, '⚡\u00A0', points),
+          ce('div', { className:'pill' }, '⭐\u00A0Ур.', level)
+        ),
+        ce('div', { style:{ display:'flex', gap:6 } },
+          (boosts || []).map(b => {
+            const cd  = (cooldowns || {})[b.id] || 0;
+            const rdy = cd <= 0;
+            const sec = Math.ceil(cd / 1000);
+            return ce('button', {
+              key: b.id,
+              className:`boost-btn${rdy ? ' ready' : ''}`,
+              onClick: () => rdy && onBoost && onBoost(b),
+              disabled: !rdy
+            },
+              rdy
+                ? ce('span', { style:{ fontSize:20 } }, b.emoji)
+                : ce('span', { className:'boost-cd' }, `${sec}s`),
+              ce('span', { className:'boost-lbl' }, b.name.split(' ').slice(0,2).join(' '))
+            );
+          })
+        )
+      );
+    }
+
+    /* ----- ShopPanel ----- */
+    function ShopPanel({ points, upgrades, onPurchase }) {
+      const [confirming, setConfirming] = useState(null);
+      const items = (window.GAME_DATA || {}).upgrades || [];
+
+      return ce('div', { className:'interactive shop-panel' },
+        ce('div', { className:'shop-hdr' },
+          ce('span', { style:{ fontFamily:'Russo One,sans-serif' } }, 'МАГАЗИН'),
+          ce('span', { className:'shop-pts' }, '⚡\u00A0', points)
+        ),
+        ce('div', { className:'shop-scroll' },
+          items.map(u => {
+            const owned    = !!(upgrades || {})[u.id];
+            const canAfford= points >= u.price;
+            return ce('div', {
+              key: u.id,
+              className:`upg-card${owned ? ' owned' : ''}${!owned && !canAfford ? ' cant' : ''}`,
+              onClick: () => { if (!owned && canAfford) setConfirming(u); }
+            },
+              owned && ce('div', { className:'owned-badge' }, '✓'),
+              ce('div', { className:'upg-emoji'  }, u.emoji),
+              ce('div', { className:'upg-name'   }, u.name),
+              ce('div', { className:'upg-price'  }, '⚡\u00A0', u.price),
+              ce('div', { className:'upg-effect' }, u.effect)
+            );
+          })
+        ),
+        confirming && ce('div', { className:'confirm-overlay' },
+          ce('div', { className:'confirm-box' },
+            ce('div', { style:{ fontSize:36, marginBottom:8 } }, confirming.emoji),
+            ce('div', { style:{ fontFamily:'Russo One,sans-serif', color:'#e8e8e8', marginBottom:4 } }, confirming.name),
+            ce('div', { style:{ color:'#C8E600', fontWeight:700, marginBottom:8, fontSize:14 } }, '⚡\u00A0', confirming.price),
+            ce('div', { style:{ fontSize:11, color:'#999', lineHeight:1.3 } }, confirming.effect),
+            ce('div', { className:'btn-row' },
+              ce('button', { className:'btn-cancel', onClick:() => setConfirming(null) }, 'Отмена'),
+              ce('button', { className:'btn-buy', onClick:() => { onPurchase && onPurchase(confirming); setConfirming(null); } }, 'Купить')
+            )
+          )
+        )
+      );
+    }
+
+    /* ----- Notification toast ----- */
+    function Toast() {
+      const [toast, setToast] = useState(null);
+      const timer = useRef(null);
+      useEffect(() => {
+        const bus = window.GameBus; if (!bus) return;
+        const h = (d) => { setToast(d); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 2600); };
+        bus.on('notification', h);
+        return () => { bus.off('notification', h); clearTimeout(timer.current); };
+      }, []);
+      if (!toast) return null;
+      const cls = { success:'toast-success', levelup:'toast-levelup', achievement:'toast-achievement' }[toast.type] || 'toast-success';
+      return ce('div', { className:`toast ${cls}` }, toast.text);
+    }
+
+    /* ----- Achievement popup ----- */
+    function AchievementPopup() {
+      const [ach, setAch] = useState(null);
+      useEffect(() => {
+        const bus = window.GameBus; if (!bus) return;
+        const h = (d) => setAch(d);
+        bus.on('achievement-unlocked', h);
+        return () => bus.off('achievement-unlocked', h);
+      }, []);
+      if (!ach) return null;
+      return ce('div', { className:'ach-overlay', onClick:() => setAch(null) },
+        ce('div', { className:'ach-modal', onClick:e => e.stopPropagation() },
+          ce('div', { style:{ fontSize:52, marginBottom:12 } }, ach.emoji),
+          ce('div', { style:{ fontFamily:'Russo One,sans-serif', fontSize:20, color:'#C8E600', marginBottom:8 } }, ach.name),
+          ce('div', { style:{ fontSize:14, color:'#ccc', marginBottom:20, lineHeight:1.4 } }, ach.description),
+          ce('button', { className:'btn-lime', onClick:() => setAch(null) }, 'ПОЛУЧЕНО!')
+        )
+      );
+    }
+
+    /* ----- App root ----- */
+    function App() {
+      const [points,   setPoints]   = useState(0);
+      const [level,    setLevel]    = useState(1);
+      const [upgrades, setUpgrades] = useState({});
+      const [cooldowns,setCooldowns]= useState({});
+      const [loaded,   setLoaded]   = useState(false);
+
+      const levelRef   = useRef(1);
+      const achievedRef= useRef(new Set());
+      const busRef     = useRef(null);
+
+      /* load save */
+      useEffect(() => {
+        busRef.current = window.GameBus;
+        try {
+          const s = JSON.parse(localStorage.getItem('impulse-save') || '{}');
+          if (s.points)   setPoints(s.points);
+          if (s.level)    { setLevel(s.level); levelRef.current = s.level; }
+          if (s.upgrades) setUpgrades(s.upgrades);
+          if (s.achieved) achievedRef.current = new Set(s.achieved);
+        } catch(e) {}
+        setLoaded(true);
+      }, []);
+
+      /* auto-save */
+      useEffect(() => {
+        if (!loaded) return;
+        const id = setInterval(() => {
+          try { localStorage.setItem('impulse-save', JSON.stringify(
+            { points, level, upgrades, achieved:[...achievedRef.current] }
+          )); } catch(e) {}
+        }, 5000);
+        return () => clearInterval(id);
+      }, [points, level, upgrades, loaded]);
+
+      /* points-earned */
+      useEffect(() => {
+        const bus = busRef.current; if (!bus) return;
+        const handler = ({ amount }) => {
+          setPoints(prev => {
+            const nPts = prev + amount;
+
+            /* level check */
+            const lvls = window.GAME_DATA.levels;
+            let nLvl = 1;
+            for (let i = lvls.length - 1; i >= 0; i--) {
+              if (nPts >= lvls[i].threshold) { nLvl = i + 1; break; }
+            }
+            if (nLvl !== levelRef.current) {
+              levelRef.current = nLvl;
+              setLevel(nLvl);
+              bus.emit('game-state-update', { level: nLvl });
+              bus.emit('notification', { text:`⭐ УРОВЕНЬ ${nLvl}: ${lvls[nLvl-1].name}!`, type:'levelup' });
+            }
+
+            /* achievements */
+            for (const a of window.GAME_DATA.achievements) {
+              if (a.id === 'allstar') continue;
+              if (!achievedRef.current.has(a.id) && nPts >= a.threshold) {
+                achievedRef.current.add(a.id);
+                bus.emit('achievement-unlocked', a);
+              }
+            }
+            return nPts;
+          });
+        };
+        bus.on('points-earned', handler);
+        return () => bus.off('points-earned', handler);
+      }, []);
+
+      /* cooldown tick */
+      useEffect(() => {
+        const id = setInterval(() => {
+          setCooldowns(prev => {
+            const u = { ...prev };
+            let changed = false;
+            for (const k of Object.keys(u)) { if (u[k] > 0) { u[k] = Math.max(0, u[k]-1000); changed = true; } }
+            return changed ? u : prev;
+          });
+        }, 1000);
+        return () => clearInterval(id);
+      }, []);
+
+      const onBoost = useCallback((boost) => {
+        const bus = busRef.current;
+        setCooldowns(prev => ({ ...prev, [boost.id]: boost.cooldownMs }));
+        bus?.emit('boost-activated',  { boostId:boost.id, multiplier:boost.multiplier, durationMs:boost.durationMs });
+        bus?.emit('notification',     { text:`${boost.emoji} ${boost.name} активирован!`, type:'success' });
+      }, []);
+
+      const onPurchase = useCallback((upg) => {
+        const bus = busRef.current;
+        setPoints(prev => {
+          const nPts = prev - upg.price;
+          setUpgrades(prevU => {
+            const nU = { ...prevU, [upg.id]: true };
+            bus?.emit('upgrade-purchased', { upgradeId: upg.id });
+            bus?.emit('notification',      { text:`🛒 ${upg.name} куплено!`, type:'success' });
+            /* allstar */
+            if (Object.keys(nU).length >= window.GAME_DATA.upgrades.length && !achievedRef.current.has('allstar')) {
+              achievedRef.current.add('allstar');
+              const a = window.GAME_DATA.achievements.find(x => x.id==='allstar');
+              if (a) bus?.emit('achievement-unlocked', a);
+            }
+            return nU;
+          });
+          return nPts;
+        });
+      }, []);
+
+      if (!loaded) return null;
+      return ce('div', { style:{ width:'100%', height:'100%', position:'relative', pointerEvents:'none' } },
+        ce(TopBar,          { points, level, boosts:window.GAME_DATA.boosts, cooldowns, onBoost }),
+        ce(ShopPanel,       { points, upgrades, onPurchase }),
+        ce(Toast,           null),
+        ce(AchievementPopup,null)
+      );
+    }
+
+    window.GameUI = App;
+  })();
+  </script>
+
+  <!-- ===== INIT ===== -->
+  <script>
+    window.GameBus = new Phaser.Events.EventEmitter();
+
+    const _canvas = document.getElementById('game-canvas');
+    const _ph = _canvas.clientHeight || (window.innerHeight - 220);
+    const _pw = _canvas.clientWidth  || window.innerWidth;
+
+    window.phaserGame = new Phaser.Game({
+      type: Phaser.AUTO,
+      width: _pw,
+      height: _ph,
+      parent: 'game-canvas',
+      backgroundColor: '#0d0d0d',
+      scene: [window.GameScene],
+      scale: { mode: Phaser.Scale.NONE }
+    });
+
+    window.ReactDOM.createRoot(document.getElementById('react-ui'))
+      .render(window.React.createElement(window.GameUI));
+  </script>
+</body>
+</html>
